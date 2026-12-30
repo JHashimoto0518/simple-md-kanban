@@ -1,4 +1,4 @@
-"""実行: python3 -m unittest（task-board ディレクトリで）"""
+"""実行: python3 -m unittest（simple-md-kanban ディレクトリで）"""
 
 import tempfile
 import unittest

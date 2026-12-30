@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>タスクボード</title>
+<title>Simple MD Kanban</title>
 <link rel="icon" href="data:,">
 <style>
 :root {
@@ -83,7 +83,7 @@ label.wide { margin-bottom: 12px; }
 </head>
 <body>
 <header>
-  <h1 id="project">タスクボード</h1>
+  <h1 id="project">Simple MD Kanban</h1>
   <button class="primary" id="new" disabled>タスクを作成</button>
 </header>
 <p id="message" role="alert" hidden></p>
@@ -242,7 +242,7 @@ function render() {
   if (!board || dragged) return;
   const focused = document.activeElement?.dataset?.id;
   const scroll = [...document.querySelectorAll(".cards")].map((n) => n.scrollTop);
-  document.title = `${board.project} - タスクボード`;
+  document.title = `${board.project} - Simple MD Kanban`;
   $("project").textContent = board.project;
   $("new").disabled = false;
 

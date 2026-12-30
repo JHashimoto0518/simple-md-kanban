@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""タスクボードのローカルサーバー。HTTP と JSON の変換だけを担当する。
+"""Simple MD Kanban のローカルサーバー。HTTP と JSON の変換だけを担当する。
 
 使い方: タスクを管理したいリポジトリの中で実行する。
-    python3 /path/to/task-board/server.py
+    python3 /path/to/simple-md-kanban/server.py
 """
 
 import argparse
@@ -150,7 +150,7 @@ def listen(port):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="タスクボードを起動する")
+    parser = argparse.ArgumentParser(description="Simple MD Kanban を起動する")
     parser.add_argument("--dir", type=Path, help="タスクの置き場所（既定: リポジトリの .tasks）")
     parser.add_argument("--port", type=int, default=8787, help="使用中なら次の番号を試す（既定: 8787）")
     args = parser.parse_args()

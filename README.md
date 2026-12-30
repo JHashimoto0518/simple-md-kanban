@@ -1,4 +1,4 @@
-# タスクボード（試作）
+# Simple MD Kanban
 
 リポジトリ内の `.tasks/*.md` を、人はブラウザのカンバンから、Claude はファイルの直接編集で管理するツール。
 
@@ -8,7 +8,7 @@ Python 3.10 以上が必要。追加のインストールは不要。
 
 ```bash
 cd タスクを管理したいリポジトリ
-python3 /path/to/task-board/server.py
+python3 /path/to/simple-md-kanban/server.py
 ```
 
 表示された URL をブラウザで開く。`.tasks` は、最初のタスクを作成したときに作られる。
