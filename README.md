@@ -76,10 +76,3 @@ vendor/             marked（Markdown の表示）、DOMPurify（表示内容の
 ```bash
 python3 -m unittest
 ```
-
-## 未決・今後の検討
-
-- Claude に書式を教える skill と、編集後に書式を検証する hook
-- プラグインとして配布したときに、人がサーバーを起動する方法
-- 画面に、タスクの保存先フォルダー（例: `/home/xxx/my-repo/.tasks`）を表示すること
-- 画面からのコメント追記。実装する場合は、全文の上書きではなく1件ずつの追記とする
