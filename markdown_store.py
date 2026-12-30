@@ -1,0 +1,185 @@
+"""1タスク1ファイルの Markdown をデータソースとするストア。
+
+フロントマターは「キー: 値」の1行1項目だけを読み書きする。
+知らない項目や本文には触れず、変更する行だけを書き換える。
+"""
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import threading
+from datetime import datetime
+from pathlib import Path
+
+from store import Conflict, FIELDS, Invalid, NotFound, check_field, require_valid
+
+KEY_LINE = re.compile(r"^([A-Za-z_][\w-]*):(?:[ \t]+(.*))?$")
+
+
+def parse_value(raw):
+    raw = (raw or "").strip()
+    if raw.startswith('"'):
+        try:
+            value, _ = json.JSONDecoder().raw_decode(raw)
+            return value
+        except ValueError:
+            return raw
+    if raw.startswith("'"):
+        quoted = re.match(r"'((?:[^']|'')*)'", raw)
+        return quoted.group(1).replace("''", "'") if quoted else raw
+    return re.sub(r"(^|\s+)#.*$", "", raw)
+
+
+def format_value(value):
+    """YAML として解釈が変わりうる値だけを二重引用符で囲む。"""
+    risky = (
+        value != value.strip()
+        or value[:1] in "-?:,[]{}#&*!|>'\"%@`"
+        or ": " in value
+        or " #" in value
+        or value.endswith(":")
+    )
+    return json.dumps(value, ensure_ascii=False) if risky else value
+
+
+def split(text):
+    """(フロントマターの行, 本文) を返す。行末の改行は残す。"""
+    lines = text.splitlines(keepends=True)
+    if lines and lines[0].rstrip() == "---":
+        for i, line in enumerate(lines[1:], start=1):
+            if line.rstrip() == "---":
+                return lines[1:i], "".join(lines[i + 1:])
+    raise Invalid("先頭に --- で囲んだフロントマターがありません")
+
+
+class MarkdownStore:
+    def __init__(self, directory):
+        self.directory = Path(directory)
+        self.lock = threading.Lock()
+
+    # --- 公開する4操作 ---
+
+    def list(self):
+        tasks = []
+        for path in sorted(self.directory.glob("*.md")):
+            try:
+                task = self._parse(path.stem, path.read_bytes())
+            except FileNotFoundError:
+                continue  # 一覧の取得中に削除された
+            del task["body"]
+            tasks.append(task)
+        return tasks
+
+    def get(self, id):
+        return self._parse(id, self._read(id))
+
+    def create(self, task):
+        fields = {"status": "todo", "priority": "medium", "due": ""}
+        fields.update({k: v for k, v in task.items() if k != "summary"})
+        fields.setdefault("title", "")
+        require_valid(fields)
+        summary = task.get("summary", "")
+        if not isinstance(summary, str):
+            raise Invalid("summary は文字列で指定してください")
+
+        front = "".join(
+            f"{key}: {format_value(fields[key])}\n" for key in FIELDS if fields[key]
+        )
+        body = f"## 概要\n{summary.strip()}\n\n## 手順\n\n## コメント\n"
+        content = f"---\n{front}---\n\n{body}".encode()
+
+        self.directory.mkdir(parents=True, exist_ok=True)
+        slug = re.sub(r"[^a-z0-9]+", "-", fields["title"].lower()).strip("-")[:30]
+        base = "-".join(filter(None, [datetime.now().strftime("%Y%m%d-%H%M"), slug.strip("-")]))
+        number = 1
+        while True:
+            id = base if number == 1 else f"{base}-{number}"
+            try:
+                with open(self.directory / f"{id}.md", "xb") as f:
+                    f.write(content)
+                return self._parse(id, content)
+            except FileExistsError:
+                number += 1
+
+    def update(self, id, changes, version):
+        require_valid(changes)
+        with self.lock:
+            data = self._read(id)
+            if self._version(data) != version:
+                raise Conflict("ほかで更新されていました")
+            front, body = split(self._decode(data))
+            newline = "\r\n" if b"\r\n" in data else "\n"
+            for key, value in changes.items():
+                self._replace_line(front, key, value, newline)
+            fence = "---" + newline
+            content = (fence + "".join(front) + fence + body).encode()
+            self._write(self._path(id), content)
+        return self._parse(id, content)
+
+    # --- 内部処理 ---
+
+    def _path(self, id):
+        if not id or re.search(r"[/\\\x00]", id):
+            raise NotFound(id)
+        return self.directory / f"{id}.md"
+
+    def _read(self, id):
+        try:
+            return self._path(id).read_bytes()
+        except (FileNotFoundError, IsADirectoryError):
+            raise NotFound(id) from None
+
+    @staticmethod
+    def _version(data):
+        return hashlib.sha256(data).hexdigest()[:16]
+
+    @staticmethod
+    def _decode(data):
+        try:
+            return data.decode("utf-8")
+        except UnicodeDecodeError:
+            raise Invalid("文字コードが UTF-8 ではありません") from None
+
+    def _parse(self, id, data):
+        """壊れたファイルでも例外にせず、problems に理由を入れて返す。"""
+        values, body, problems = {}, "", []
+        try:
+            front, body = split(self._decode(data))
+            for line in front:
+                match = KEY_LINE.match(line.rstrip())
+                if match:
+                    values.setdefault(match.group(1), parse_value(match.group(2)))
+        except Invalid as e:
+            problems.append(str(e))
+            body = data.decode("utf-8", errors="replace")
+        else:
+            values.setdefault("priority", "medium")
+            for key in FIELDS:
+                problem = check_field(key, values.get(key, ""))
+                if problem:
+                    problems.append(problem)
+        task = {key: values.get(key, "") for key in FIELDS}
+        task["title"] = task["title"] or id
+        return {"id": id, "version": self._version(data), **task,
+                "problems": problems, "body": body}
+
+    @staticmethod
+    def _replace_line(front, key, value, newline):
+        """該当する行を置き換える。値が空なら行を消し、行がなければ末尾に足す。"""
+        new = [f"{key}: {format_value(value)}{newline}"] if value else []
+        for i, line in enumerate(front):
+            match = KEY_LINE.match(line.rstrip())
+            if match and match.group(1) == key:
+                front[i:i + 1] = new
+                return
+        front.extend(new)
+
+    @staticmethod
+    def _write(path, content):
+        """書き込み途中のファイルを読まれないよう、一時ファイルから置き換える。"""
+        temporary = path.with_name(f".{path.name}.tmp")
+        temporary.write_bytes(content)
+        shutil.copymode(path, temporary)
+        os.replace(temporary, path)

@@ -1,0 +1,97 @@
+"""実行: python3 -m unittest（task-board ディレクトリで）"""
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from markdown_store import MarkdownStore
+from store import Conflict, Invalid, NotFound
+
+SAMPLE = """---
+title: "ALB: ルール整理"
+status: doing # 作業中
+tags:
+  - aws
+due: 2027-01-15
+---
+
+## コメント
+status: この行は本文
+"""
+
+
+class MarkdownStoreTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.directory = Path(temporary.name)
+        self.store = MarkdownStore(self.directory)
+        self.path = self.directory / "a.md"
+
+    def put(self, text):
+        self.path.write_bytes(text.encode())
+        return self.store.get("a")
+
+    def test_読み取り(self):
+        task = self.put(SAMPLE)
+        self.assertEqual(task["title"], "ALB: ルール整理")
+        self.assertEqual(task["status"], "doing")
+        self.assertEqual(task["priority"], "medium")
+        self.assertEqual(task["problems"], [])
+
+    def test_変更した行だけが書き換わる(self):
+        task = self.put(SAMPLE)
+        self.store.update("a", {"status": "done"}, task["version"])
+        expected = SAMPLE.replace("status: doing # 作業中", "status: done")
+        self.assertEqual(self.path.read_text(), expected)
+
+    def test_改行コードを保つ(self):
+        text = SAMPLE.replace("\n", "\r\n")
+        task = self.put(text)
+        self.store.update("a", {"priority": "low"}, task["version"])
+        data = self.path.read_bytes()
+        self.assertEqual(data.count(b"\n"), data.count(b"\r\n"))
+
+    def test_期限を消すと行がなくなる(self):
+        task = self.put(SAMPLE)
+        self.store.update("a", {"due": ""}, task["version"])
+        self.assertNotIn("due:", self.path.read_text())
+
+    def test_古いversionでは更新しない(self):
+        task = self.put(SAMPLE)
+        appended = SAMPLE + "Claudeの追記\n"
+        self.path.write_text(appended)
+        with self.assertRaises(Conflict):
+            self.store.update("a", {"status": "done"}, task["version"])
+        self.assertEqual(self.path.read_text(), appended)
+
+    def test_作成した内容を読み戻せる(self):
+        for title in ["普通の題名", "a: b", "# 見出し", '"引用" と \\', "'x'", "末尾:"]:
+            with self.subTest(title):
+                task = self.store.create({"title": title, "summary": "説明"})
+                loaded = self.store.get(task["id"])
+                self.assertEqual(loaded["title"], title)
+                self.assertEqual(loaded["problems"], [])
+                self.assertIn("説明", loaded["body"])
+        self.assertEqual(len(self.store.list()), 6)
+
+    def test_壊れたファイルがあっても一覧を返す(self):
+        self.put("フロントマターなし")
+        (self.directory / "b.md").write_bytes(b"\xff\xfe")
+        (self.directory / "c.md").write_text(SAMPLE.replace("doing", "完了"))
+        self.assertTrue(all(t["problems"] for t in self.store.list()))
+
+    def test_不正な入力を拒否する(self):
+        version = self.put(SAMPLE)["version"]
+        for changes in [{"status": "完了"}, {"due": "2027-02-30"}, {"title": "a\nb"}, {"id": "x"}]:
+            with self.subTest(changes), self.assertRaises(Invalid):
+                self.store.update("a", changes, version)
+
+    def test_置き場所の外を読めない(self):
+        for id in ["../a", "..\\a", "", "a\0"]:
+            with self.subTest(id), self.assertRaises(NotFound):
+                self.store.get(id)
+
+
+if __name__ == "__main__":
+    unittest.main()
