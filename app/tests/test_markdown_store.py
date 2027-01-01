@@ -75,6 +75,17 @@ class MarkdownStoreTest(unittest.TestCase):
                 self.assertIn("説明", loaded["body"])
         self.assertEqual(len(self.store.list()), 6)
 
+    def test_ファイル名の補足(self):
+        for title, suggested, slug in [
+            ("ブランチ戦略をルール化する", "branch-strategy", "-branch-strategy"),
+            ("ブランチ戦略をルール化する", "", ""),
+            ("index.htmlを分ける", "", "-index-html"),
+            ("Fix the bug", "使われない", "-fix-the-bug"),
+        ]:
+            with self.subTest(title, suggested=suggested):
+                store = MarkdownStore(self.directory / (slug or "none"), lambda _: suggested)
+                self.assertRegex(store.create({"title": title})["id"], rf"^\d{{8}}-\d{{4}}{slug}$")
+
     def test_壊れたファイルがあっても一覧を返す(self):
         self.put("フロントマターなし")
         (self.directory / "b.md").write_bytes(b"\xff\xfe")

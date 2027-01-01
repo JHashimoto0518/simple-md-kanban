@@ -20,6 +20,12 @@ python3 /path/to/simple-md-kanban/app/server.py
 
 ファイル名は `日時-英数字の補足.md`。拡張子を除いた部分が ID になる。
 
+画面から作成したときの補足は、次のように付く。
+
+- タイトルが英数字と記号だけなら、タイトルから作る。
+- 日本語などを含むなら、このリポジトリで Claude Code が起動しているときだけ、Claude が英語で付ける。作成に数秒かかり、Claude の利用量を少し消費する。
+- Claude Code が起動していないときや、失敗したときは、タイトルの英数字だけを使う。英数字がなければ日時だけになる。
+
 ```markdown
 ---
 title: ALBのリスナールールを整理する
@@ -60,6 +66,7 @@ app/
   server.py           HTTP と JSON の変換
   store.py            データソースとの境界（4操作の約束、項目の検査）
   markdown_store.py   Markdown 用の実装
+  claude_slug.py      Claude によるファイル名の補足の生成
   static/             ブラウザに配信するファイル
     index.html        画面
     vendor/           marked（Markdown の表示）、DOMPurify（表示内容の無害化）

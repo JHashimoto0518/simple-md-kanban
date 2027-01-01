@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+import claude_slug
 from markdown_store import MarkdownStore
 from store import Conflict, Invalid, NotFound, PRIORITIES, STATUSES
 
@@ -156,7 +157,8 @@ def main():
     args = parser.parse_args()
 
     directory = (args.dir or find_root(Path.cwd()) / ".tasks").resolve()
-    Handler.store = MarkdownStore(directory)  # データソースの差し替えはここ
+    Handler.store = MarkdownStore(  # データソースの差し替えはここ
+        directory, lambda title: claude_slug.suggest(title, directory.parent))
     Handler.project = directory.parent.name
 
     server = listen(args.port)

@@ -55,8 +55,10 @@ def split(text):
 
 
 class MarkdownStore:
-    def __init__(self, directory):
+    def __init__(self, directory, suggest_slug=lambda title: ""):
+        """suggest_slug は題名からファイル名の補足を作る関数。作れなければ空文字を返す。"""
         self.directory = Path(directory)
+        self.suggest_slug = suggest_slug
         self.lock = threading.Lock()
 
     # --- 公開する4操作 ---
@@ -91,8 +93,8 @@ class MarkdownStore:
         content = f"---\n{front}---\n\n{body}".encode()
 
         self.directory.mkdir(parents=True, exist_ok=True)
-        slug = re.sub(r"[^a-z0-9]+", "-", fields["title"].lower()).strip("-")[:30]
-        base = "-".join(filter(None, [datetime.now().strftime("%Y%m%d-%H%M"), slug.strip("-")]))
+        now = datetime.now().strftime("%Y%m%d-%H%M")
+        base = "-".join(filter(None, [now, self._slug(fields["title"])]))
         number = 1
         while True:
             id = base if number == 1 else f"{base}-{number}"
@@ -119,6 +121,11 @@ class MarkdownStore:
         return self._parse(id, content)
 
     # --- 内部処理 ---
+
+    def _slug(self, title):
+        """題名が英数字だけならそのまま使い、日本語などを含むなら suggest_slug に任せる。"""
+        slug = "" if title.isascii() else self.suggest_slug(title)
+        return slug or re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:30].strip("-")
 
     def _path(self, id):
         if not id or re.search(r"[/\\\x00]", id):
