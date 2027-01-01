@@ -79,3 +79,14 @@ app/
 ```bash
 python3 -m unittest discover app
 ```
+
+## ライセンス
+
+本体は [MIT License](LICENSE)。`app/static/vendor/` に同梱している次のライブラリは、それぞれのライセンスに従う。
+
+| ライブラリ | ライセンス |
+|---|---|
+| marked 18.4.5 | [MIT License ほか](app/static/vendor/marked-LICENSE) |
+| DOMPurify 3.5.2 | [Apache License 2.0](app/static/vendor/purify-LICENSE)（MPL-2.0 との選択制） |
+
+どちらも npm の配布版を変更せずに同梱している。
