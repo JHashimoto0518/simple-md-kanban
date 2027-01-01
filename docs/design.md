@@ -67,7 +67,7 @@ server.py
 |---|---|---|
 | 画面 | HTML 1枚＋素の JavaScript / CSS | カンバン、作成、項目の変更だけなら、フレームワークもビルドも要らない |
 | サーバー | Python 3 の標準ライブラリ | Ubuntu の標準構成に含まれる。Node.js は別途導入が必要 |
-| Markdown の表示 | marked、DOMPurify | 自作する方が複雑になる。`vendor/` に同梱し、導入の手間をなくす |
+| Markdown の表示 | marked、DOMPurify | 自作する方が複雑になる。`app/static/vendor/` に同梱し、導入の手間をなくす |
 
 ### 採用しなかったもの
 

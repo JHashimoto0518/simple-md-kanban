@@ -1,4 +1,4 @@
-"""実行: python3 -m unittest（simple-md-kanban ディレクトリで）"""
+"""実行: python3 -m unittest discover app（simple-md-kanban ディレクトリで）"""
 
 import tempfile
 import unittest

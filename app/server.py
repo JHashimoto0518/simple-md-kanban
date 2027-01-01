@@ -2,7 +2,7 @@
 """Simple MD Kanban のローカルサーバー。HTTP と JSON の変換だけを担当する。
 
 使い方: タスクを管理したいリポジトリの中で実行する。
-    python3 /path/to/simple-md-kanban/server.py
+    python3 /path/to/simple-md-kanban/app/server.py
 """
 
 import argparse
@@ -14,7 +14,7 @@ from urllib.parse import unquote, urlsplit
 from markdown_store import MarkdownStore
 from store import Conflict, Invalid, NotFound, PRIORITIES, STATUSES
 
-HERE = Path(__file__).resolve().parent
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/vendor/marked.js": ("vendor/marked.js", "text/javascript; charset=utf-8"),
@@ -47,7 +47,7 @@ class Handler(BaseHTTPRequestHandler):
     def _get(self, path):
         if path in STATIC:
             name, content_type = STATIC[path]
-            return self._send(200, (HERE / name).read_bytes(), content_type)
+            return self._send(200, (STATIC_DIR / name).read_bytes(), content_type)
         if path == API:
             return self._json(200, {
                 "project": self.project,

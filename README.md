@@ -8,7 +8,7 @@ Python 3.10 以上が必要。追加のインストールは不要。
 
 ```bash
 cd タスクを管理したいリポジトリ
-python3 /path/to/simple-md-kanban/server.py
+python3 /path/to/simple-md-kanban/app/server.py
 ```
 
 表示された URL をブラウザで開く。`.tasks` は、最初のタスクを作成したときに作られる。
@@ -56,11 +56,14 @@ due: 2027-01-15
 ## 構成
 
 ```text
-index.html          画面
-server.py           HTTP と JSON の変換
-store.py            データソースとの境界（4操作の約束、項目の検査）
-markdown_store.py   Markdown 用の実装
-vendor/             marked（Markdown の表示）、DOMPurify（表示内容の無害化）
+app/
+  server.py           HTTP と JSON の変換
+  store.py            データソースとの境界（4操作の約束、項目の検査）
+  markdown_store.py   Markdown 用の実装
+  static/             ブラウザに配信するファイル
+    index.html        画面
+    vendor/           marked（Markdown の表示）、DOMPurify（表示内容の無害化）
+  tests/              テスト
 ```
 
 データソースを替えるときは、`store.py` に書いた4操作を持つクラスを追加し、`server.py` の `main()` で生成しているストアを置き換える。Claude 向けの指示も、新しいデータソースに合わせて書き換える。
@@ -74,5 +77,5 @@ vendor/             marked（Markdown の表示）、DOMPurify（表示内容の
 ## テスト
 
 ```bash
-python3 -m unittest
+python3 -m unittest discover app
 ```
