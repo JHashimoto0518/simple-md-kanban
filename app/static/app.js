@@ -166,6 +166,8 @@ function fillOptions(form) {
       ...Object.entries(options).map(([value, label]) => new Option(label, value)));
   }
 }
+const formText = (form) => JSON.stringify([...new FormData(form)]);
+let createInitial = ""; // 作成画面を開いたときの入力内容
 const setError = (form, text) => { form.querySelector(".error").textContent = text; };
 
 $("new").onclick = () => {
@@ -174,6 +176,7 @@ $("new").onclick = () => {
   fillOptions(form);
   form.elements.priority.value = "medium";
   setError(form, "");
+  createInitial = formText(form);
   $("create").showModal();
 };
 
@@ -267,6 +270,29 @@ $("detail-form").onsubmit = async (e) => {
 
 document.querySelectorAll("[data-close]").forEach((button) => {
   button.onclick = () => button.closest("dialog").close();
+});
+
+// --- ダイアログの外側のクリックで閉じる ---
+
+const hasUnsaved = {
+  create: () => formText($("create-form")) !== createInitial,
+  detail: () => Object.keys(detailChanges()).length > 0,
+};
+
+function isOutside(dialog, e) {
+  if (e.target !== dialog) return false;
+  const box = dialog.getBoundingClientRect(); // ダイアログ自身の余白は外側に含めない
+  return e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
+}
+
+document.querySelectorAll("dialog").forEach((dialog) => {
+  let pressedOutside = false; // 中で文字を選択し、外側でボタンを離したときは閉じない
+  dialog.onpointerdown = (e) => { pressedOutside = isOutside(dialog, e); };
+  dialog.onclick = (e) => {
+    if (!pressedOutside || !isOutside(dialog, e)) return;
+    if (hasUnsaved[dialog.id]() && !confirm("保存していない内容があります。破棄して閉じますか？")) return;
+    dialog.close();
+  };
 });
 
 // --- 自動更新 ---
