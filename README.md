@@ -74,7 +74,9 @@ app/
   markdown_store.py   Markdown 用の実装
   claude_slug.py      Claude によるファイル名の補足の生成
   static/             ブラウザに配信するファイル
-    index.html        画面
+    index.html        画面の構造
+    style.css         画面の見た目
+    app.js            画面の動作
     vendor/           marked（Markdown の表示）、DOMPurify（表示内容の無害化）
   tests/              テスト
 ```

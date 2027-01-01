@@ -18,11 +18,13 @@ from store import Conflict, Invalid, NotFound, PRIORITIES, STATUSES
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
+    "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/vendor/marked.js": ("vendor/marked.js", "text/javascript; charset=utf-8"),
     "/vendor/purify.js": ("vendor/purify.js", "text/javascript; charset=utf-8"),
 }
 CSP = (
-    "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; "
+    "default-src 'none'; script-src 'self'; style-src 'self'; "
     "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; "
     "frame-ancestors 'none'"
 )
