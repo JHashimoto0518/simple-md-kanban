@@ -1,7 +1,7 @@
 ---
 title: 画面からコメントを追記できるようにする
 status: todo
-priority: medium
+priority: low
 ---
 
 ## 概要
