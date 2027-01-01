@@ -6,7 +6,7 @@ server.py の main() で生成しているストアを置き換える。
     list()                        -> [task, ...]        本文は含まない
     get(id)                       -> task               本文(body)を含む
     create(task)                  -> task
-    update(id, changes, version)  -> task               version が古ければ Conflict
+    update(id, changes, version)  -> task               version が古ければ Conflict。changes には body も指定できる
 
 task は次のキーを持つ dict。
     id, version : 中身に意味を持たせない文字列

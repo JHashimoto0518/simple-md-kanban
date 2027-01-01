@@ -62,6 +62,7 @@ label.wide { margin-bottom: 12px; }
 .error:empty { display: none; }
 #detail-id { font: 13px ui-monospace, monospace; color: var(--muted); margin: 0 0 12px; overflow-wrap: anywhere; }
 
+#detail-source { width: 100%; min-height: 50vh; margin-top: 16px; resize: vertical; font: 14px/1.6 ui-monospace, monospace; }
 #detail-body { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 4px; overflow-wrap: anywhere; }
 #detail-body h1, #detail-body h2 { font-size: 16px; margin: 20px 0 6px; }
 #detail-body h3 { font-size: 14px; margin: 16px 0 4px; color: var(--muted); }

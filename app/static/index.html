@@ -43,10 +43,12 @@
     </div>
     <p class="error" role="alert"></p>
     <div class="actions">
+      <button type="button" id="edit-body">本文を編集</button>
       <button type="button" data-close>閉じる</button>
       <button class="primary" id="save">変更を保存</button>
     </div>
   </form>
+  <textarea id="detail-source" aria-label="本文（Markdown）" hidden></textarea>
   <div id="detail-body"></div>
 </dialog>
 

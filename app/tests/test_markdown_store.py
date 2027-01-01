@@ -77,6 +77,22 @@ class MarkdownStoreTest(unittest.TestCase):
                 self.assertIn("説明", loaded["body"])
         self.assertEqual(len(self.store.list()), 6)
 
+    def test_本文だけを書き換える(self):
+        task = self.put(SAMPLE)
+        front = SAMPLE[:SAMPLE.index("\n## コメント")]
+        for body, expected in [("\n\n## 概要\r\n\r\n---\n説明\n\n", "\n## 概要\n\n---\n説明\n"), (" \n", "")]:
+            with self.subTest(body):
+                task = self.store.update("a", {"body": body}, task["version"])
+                self.assertEqual(self.path.read_text(), front + expected)
+                self.assertEqual(task["body"], expected)
+
+    def test_本文の改行コードをファイルに合わせる(self):
+        task = self.put(SAMPLE.replace("\n", "\r\n"))
+        self.store.update("a", {"body": "a\nb", "status": "done"}, task["version"])
+        data = self.path.read_bytes()
+        self.assertTrue(data.endswith(b"---\r\n\r\na\r\nb\r\n"))
+        self.assertEqual(data.count(b"\n"), data.count(b"\r\n"))
+
     def test_完了にすると完了日が入り_戻すと消える(self):
         today = date.today().isoformat()
         task = self.put(SAMPLE)
@@ -130,7 +146,7 @@ class MarkdownStoreTest(unittest.TestCase):
 
     def test_不正な入力を拒否する(self):
         version = self.put(SAMPLE)["version"]
-        for changes in [{"status": "完了"}, {"due": "2027-02-30"}, {"title": "a\nb"}, {"id": "x"}]:
+        for changes in [{"status": "完了"}, {"due": "2027-02-30"}, {"title": "a\nb"}, {"id": "x"}, {"body": 1}]:
             with self.subTest(changes), self.assertRaises(Invalid):
                 self.store.update("a", changes, version)
 

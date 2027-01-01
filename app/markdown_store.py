@@ -108,6 +108,10 @@ class MarkdownStore:
                 number += 1
 
     def update(self, id, changes, version):
+        changes = dict(changes)
+        new_body = changes.pop("body", None)
+        if not isinstance(new_body, (str, type(None))):
+            raise Invalid("body は文字列で指定してください")
         require_valid(changes)
         with self.lock:
             data = self._read(id)
@@ -118,6 +122,8 @@ class MarkdownStore:
             status = self._values(front).get("status", "")
             for key, value in with_completed(changes, status).items():
                 self._replace_line(front, key, value, newline)
+            if new_body is not None:
+                body = self._format_body(new_body, newline)
             fence = "---" + newline
             content = (fence + "".join(front) + fence + body).encode()
             self._write(self._path(id), content)
@@ -171,6 +177,12 @@ class MarkdownStore:
         task["title"] = task["title"] or id
         return {"id": id, "version": self._version(data), **task,
                 "problems": problems, "body": body}
+
+    @staticmethod
+    def _format_body(text, newline):
+        """改行コードをファイルに合わせ、フロントマターとの間の空行と末尾の改行をそろえる。"""
+        text = re.sub(r"\r\n?", "\n", text).strip("\n").rstrip()
+        return f"\n{text}\n".replace("\n", newline) if text else ""
 
     @staticmethod
     def _values(front):

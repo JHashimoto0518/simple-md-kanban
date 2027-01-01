@@ -6,6 +6,7 @@ let board = null;      // サーバーから受け取った一覧
 let boardText = "";    // 変化の有無を比べるための元データ
 let dragged = null;    // ドラッグ中のタスク
 let opened = null;     // 詳細を開いているタスク
+let openedBody = "";   // 詳細を開いているタスクの、編集前の本文
 
 // --- 通信 ---
 
@@ -212,20 +213,47 @@ function showDetail(task) {
   $("detail-title").textContent = task.title;
   $("detail-id").textContent = task.completed ? `${task.id}（完了 ${task.completed}）` : task.id;
   for (const name of ["status", "priority", "due"]) form.elements[name].value = task[name];
-  $("detail-body").innerHTML = DOMPurify.sanitize(marked.parse(task.body), { FORBID_TAGS: ["style", "form"] });
+  const source = $("detail-source");
+  source.value = task.body.replace(/^[\r\n]+/, "");
+  openedBody = source.value; // 入力欄が改行コードをそろえるため、入れた後の値と比べる
+  showBody(!source.hidden);
   $("save").disabled = true;
 }
 
+// 本文の入力欄と、入力内容のプレビューを切り替える
+function showBody(editing) {
+  const source = $("detail-source");
+  const view = $("detail-body");
+  source.hidden = !editing;
+  view.hidden = editing;
+  $("edit-body").textContent = editing ? "プレビュー" : "本文を編集";
+  if (!editing) {
+    view.innerHTML = DOMPurify.sanitize(marked.parse(source.value), { FORBID_TAGS: ["style", "form"] });
+  }
+}
+
+$("edit-body").onclick = () => {
+  const editing = $("detail-source").hidden;
+  showBody(editing);
+  if (editing) $("detail-source").focus();
+};
+
 function detailChanges() {
   const elements = $("detail-form").elements;
-  return Object.fromEntries(["status", "priority", "due"]
+  const changes = Object.fromEntries(["status", "priority", "due"]
     .filter((name) => elements[name].value !== opened[name])
     .map((name) => [name, elements[name].value]));
+  const body = $("detail-source").value;
+  if (body !== openedBody) changes.body = body;
+  return changes;
 }
+const hasDetailChanges = () => Object.keys(detailChanges()).length > 0;
 
 async function openDetail(id) {
   try {
-    showDetail(await request(taskPath(id)));
+    const task = await request(taskPath(id));
+    $("detail-source").hidden = true;
+    showDetail(task);
     setError($("detail-form"), "");
     $("detail").showModal();
   } catch (e) {
@@ -235,26 +263,33 @@ async function openDetail(id) {
 
 // 開いている間に更新されたら表示し直す。入力途中なら、保存時の競合検知に任せる。
 async function syncDetail() {
-  if (!$("detail").open || !$("save").disabled) return;
+  if (!$("detail").open || hasDetailChanges()) return;
   const latest = board.tasks.find((t) => t.id === opened.id);
   if (!latest) $("detail").close();
   else if (latest.version !== opened.version) showDetail(await request(taskPath(opened.id)));
 }
 
-$("detail-form").oninput = () => {
-  $("save").disabled = !Object.keys(detailChanges()).length;
+$("detail").oninput = () => {
+  $("save").disabled = !hasDetailChanges();
 };
 
 $("detail-form").onsubmit = async (e) => {
   e.preventDefault();
   const form = e.target;
+  const changes = detailChanges();
   $("save").disabled = true;
   try {
-    showDetail(await update(opened, detailChanges()));
+    const task = await update(opened, changes);
+    $("detail-source").hidden = true;
+    showDetail(task);
     setError(form, "");
     await refresh();
   } catch (error) {
-    if (error.status === 409) {
+    if (error.status === 409 && "body" in changes) {
+      // 書いた本文を失わないよう、入力を残す
+      setError(form, "ほかで更新されていたため、保存していません。入力した内容は残しています。必要な部分をコピーし、タスクを開き直して最新の内容に反映してください。");
+      $("save").disabled = false;
+    } else if (error.status === 409) {
       try {
         showDetail(await request(taskPath(opened.id)));
         setError(form, "ほかで更新されていたため、保存しませんでした。最新の内容を確認して、もう一度変更してください。");
@@ -269,15 +304,21 @@ $("detail-form").onsubmit = async (e) => {
 };
 
 document.querySelectorAll("[data-close]").forEach((button) => {
-  button.onclick = () => button.closest("dialog").close();
+  button.onclick = () => closeDialog(button.closest("dialog"));
 });
 
-// --- ダイアログの外側のクリックで閉じる ---
+// --- ダイアログを閉じる ---
 
 const hasUnsaved = {
   create: () => formText($("create-form")) !== createInitial,
-  detail: () => Object.keys(detailChanges()).length > 0,
+  detail: hasDetailChanges,
 };
+
+// ボタン、Esc、外側のクリックのどれで閉じるときも、未保存の内容があれば確認する
+function closeDialog(dialog) {
+  if (hasUnsaved[dialog.id]() && !confirm("保存していない内容があります。破棄して閉じますか？")) return;
+  dialog.close();
+}
 
 function isOutside(dialog, e) {
   if (e.target !== dialog) return false;
@@ -289,9 +330,12 @@ document.querySelectorAll("dialog").forEach((dialog) => {
   let pressedOutside = false; // 中で文字を選択し、外側でボタンを離したときは閉じない
   dialog.onpointerdown = (e) => { pressedOutside = isOutside(dialog, e); };
   dialog.onclick = (e) => {
-    if (!pressedOutside || !isOutside(dialog, e)) return;
-    if (hasUnsaved[dialog.id]() && !confirm("保存していない内容があります。破棄して閉じますか？")) return;
-    dialog.close();
+    if (pressedOutside && isOutside(dialog, e)) closeDialog(dialog);
+  };
+  dialog.oncancel = (e) => { // Esc
+    if (e.target !== dialog) return;
+    e.preventDefault();
+    closeDialog(dialog);
   };
 });
 
