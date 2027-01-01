@@ -75,6 +75,15 @@ class MarkdownStoreTest(unittest.TestCase):
                 self.assertIn("説明", loaded["body"])
         self.assertEqual(len(self.store.list()), 6)
 
+    def test_見出しの前後に空行を1つ入れる(self):
+        for summary, body in [
+            ("説明\n", "\n## 概要\n\n説明\n\n## 手順\n\n## コメント\n"),
+            ("", "\n## 概要\n\n## 手順\n\n## コメント\n"),
+        ]:
+            with self.subTest(summary):
+                task = self.store.create({"title": "a", "summary": summary})
+                self.assertEqual(task["body"], body)
+
     def test_ファイル名の補足(self):
         for title, suggested, slug in [
             ("ブランチ戦略をルール化する", "branch-strategy", "-branch-strategy"),

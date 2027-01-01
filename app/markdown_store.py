@@ -89,7 +89,8 @@ class MarkdownStore:
         front = "".join(
             f"{key}: {format_value(fields[key])}\n" for key in FIELDS if fields[key]
         )
-        body = f"## 概要\n{summary.strip()}\n\n## 手順\n\n## コメント\n"
+        sections = ["## 概要", summary.strip(), "## 手順", "## コメント"]
+        body = "\n\n".join(filter(None, sections)) + "\n"
         content = f"---\n{front}---\n\n{body}".encode()
 
         self.directory.mkdir(parents=True, exist_ok=True)
