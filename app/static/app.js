@@ -115,7 +115,8 @@ function render() {
   if (!board || dragged) return;
   const focused = document.activeElement?.dataset?.id;
   const scroll = [...document.querySelectorAll(".cards")].map((n) => n.scrollTop);
-  document.title = `${board.project} - Simple MD Kanban`;
+  // タブは幅が狭いと後ろが省略されるため、ヘッダーとは逆にリポジトリ名を先にする
+  document.title = board.project ? `${board.project} - Simple MD Kanban` : "Simple MD Kanban";
   $("project").textContent = board.project;
   $("new").disabled = false;
 

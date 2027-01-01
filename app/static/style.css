@@ -27,6 +27,7 @@ button:disabled { opacity: .5; cursor: default; }
 
 header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; }
 h1 { font-size: 18px; margin: 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+h1 span { margin-left: 8px; font-size: 14px; font-weight: 400; color: var(--muted); }
 #message { margin: 0 20px 8px; padding: 8px 12px; border: 1px solid var(--danger); border-radius: 6px; color: var(--danger); }
 #message[hidden] { display: none; }
 
