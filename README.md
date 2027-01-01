@@ -17,6 +17,16 @@ python3 /path/to/simple-md-kanban/app/server.py
 - タスクの置き場所を変える: `--dir`
 - ポートを変える: `--port`（既定は 8787。使用中なら次の番号を試す）
 
+### Claude Code と使う
+
+プラグインとして導入すると、Claude がタスクの書式と更新のしかたを理解する。Claude Code で次を実行する。
+
+```text
+/plugin install JHashimoto0518/simple-md-kanban
+```
+
+導入後は「〇〇というタスクを追加して」と頼んだり、タスクの ID を送って着手を頼んだりできる。
+
 ## タスクの書式
 
 ファイル名は `日時-英数字の補足.md`。拡張子を除いた部分が ID になる。
@@ -80,6 +90,8 @@ app/
     app.js            画面の動作
     vendor/           marked（Markdown の表示）、DOMPurify（表示内容の無害化）
   tests/              テスト
+.claude-plugin/       Claude Code のプラグインの定義
+skills/manage-tasks/  タスクの書式と更新のしかたを Claude に教える skill
 ```
 
 データソースを替えるときは、`store.py` に書いた4操作を持つクラスを追加し、`server.py` の `main()` で生成しているストアを置き換える。Claude 向けの指示も、新しいデータソースに合わせて書き換える。
