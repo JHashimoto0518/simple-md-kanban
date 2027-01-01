@@ -17,7 +17,8 @@ class FormatDocumentTest(unittest.TestCase):
             text = (ROOT / name).read_text(encoding="utf-8")
             with self.subTest(name), tempfile.TemporaryDirectory() as directory:
                 sample = re.search(r"```markdown\n(.*?)```", text, re.S).group(1)
-                Path(directory, "sample.md").write_text(sample, encoding="utf-8")
+                Path(directory, "tasks").mkdir()
+                Path(directory, "tasks", "sample.md").write_text(sample, encoding="utf-8")
                 self.assertEqual(MarkdownStore(directory).get("sample")["problems"], [])
                 for word in (*FIELDS, *STATUSES, *PRIORITIES):
                     self.assertIn(f"`{word}`", text)

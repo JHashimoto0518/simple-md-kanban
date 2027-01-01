@@ -10,11 +10,14 @@ import os
 import re
 import shutil
 import threading
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
 from store import Conflict, FIELDS, Invalid, NotFound, check_field, require_valid, with_completed
 
+CONFIG = "config.json"
+FILENAMES = ("slug", "title")  # ファイル名の補足の種類。先頭が既定
 KEY_LINE = re.compile(r"^([A-Za-z_][\w-]*):(?:[ \t]+(.*))?$")
 
 
@@ -44,6 +47,13 @@ def format_value(value):
     return json.dumps(value, ensure_ascii=False) if risky else value
 
 
+def title_suffix(title):
+    """題名の文字と数字を残し、記号や空白など、ファイル名に使えないことがある文字を - にする。"""
+    # 濁点が分かれた文字や全角英数字を、先に標準の形へそろえる
+    title = unicodedata.normalize("NFKC", title)
+    return re.sub(r"[\W_]+", "-", title).strip("-")[:30].strip("-")
+
+
 def split(text):
     """(フロントマターの行, 本文) を返す。行末の改行は残す。"""
     lines = text.splitlines(keepends=True)
@@ -56,8 +66,12 @@ def split(text):
 
 class MarkdownStore:
     def __init__(self, directory, suggest_slug=lambda title: ""):
-        """suggest_slug は題名からファイル名の補足を作る関数。作れなければ空文字を返す。"""
-        self.directory = Path(directory)
+        """directory の tasks/ にタスク、config.json に設定を置く。
+
+        suggest_slug は題名からファイル名の補足を作る関数。作れなければ空文字を返す。
+        """
+        self.directory = Path(directory) / "tasks"
+        self.config = Path(directory) / CONFIG
         self.suggest_slug = suggest_slug
         self.lock = threading.Lock()
 
@@ -96,7 +110,7 @@ class MarkdownStore:
 
         self.directory.mkdir(parents=True, exist_ok=True)
         now = datetime.now().strftime("%Y%m%d-%H%M")
-        base = "-".join(filter(None, [now, self._slug(fields["title"])]))
+        base = "-".join(filter(None, [now, self._suffix(fields["title"])]))
         number = 1
         while True:
             id = base if number == 1 else f"{base}-{number}"
@@ -131,8 +145,24 @@ class MarkdownStore:
 
     # --- 内部処理 ---
 
+    def _filename(self):
+        """設定からファイル名の補足の種類を読む。作成のたびに読むので、変更はすぐに反映される。"""
+        try:
+            config = json.loads(self.config.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            config = {}
+        except ValueError:
+            raise Invalid(f"{CONFIG} を JSON として読み取れません") from None
+        value = config.get("filename", FILENAMES[0]) if isinstance(config, dict) else None
+        if value not in FILENAMES:
+            raise Invalid(f"{CONFIG} の filename には {' か '.join(FILENAMES)} を指定してください")
+        return value
+
+    def _suffix(self, title):
+        return title_suffix(title) if self._filename() == "title" else self._slug(title)
+
     def _slug(self, title):
-        """題名が英数字だけならそのまま使い、日本語などを含むなら suggest_slug に任せる。"""
+        """英数字だけの補足を作る。題名が日本語などを含むなら suggest_slug に任せる。"""
         slug = "" if title.isascii() else self.suggest_slug(title)
         return slug or re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:30].strip("-")
 

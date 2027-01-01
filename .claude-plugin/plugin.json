@@ -1,7 +1,7 @@
 {
   "name": "simple-md-kanban",
   "displayName": "Simple MD Kanban",
-  "description": "リポジトリ内の .tasks/*.md を、人はブラウザのカンバンから、Claude はファイルの直接編集で管理する",
+  "description": "リポジトリ内の .kanban/tasks/*.md を、人はブラウザのカンバンから、Claude はファイルの直接編集で管理する",
   "author": { "name": "Junichi Hashimoto" },
   "repository": "https://github.com/JHashimoto0518/simple-md-kanban",
   "license": "MIT"

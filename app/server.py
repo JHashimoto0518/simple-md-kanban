@@ -154,18 +154,18 @@ def listen(port):
 
 def main():
     parser = argparse.ArgumentParser(description="Simple MD Kanban を起動する")
-    parser.add_argument("--dir", type=Path, help="タスクの置き場所（既定: リポジトリの .tasks）")
+    parser.add_argument("--dir", type=Path, help="タスクと設定の置き場所（既定: リポジトリの .kanban）")
     parser.add_argument("--port", type=int, default=8787, help="使用中なら次の番号を試す（既定: 8787）")
     args = parser.parse_args()
 
-    directory = (args.dir or find_root(Path.cwd()) / ".tasks").resolve()
+    directory = (args.dir or find_root(Path.cwd()) / ".kanban").resolve()
     Handler.store = MarkdownStore(  # データソースの差し替えはここ
         directory, lambda title: claude_slug.suggest(title, directory.parent))
     Handler.project = directory.parent.name
 
     server = listen(args.port)
-    print(f"タスク: {directory}")
-    print(f"画面:   http://127.0.0.1:{server.server_port}/  （終了は Ctrl+C）", flush=True)
+    print(f"置き場所: {directory}")
+    print(f"画面:     http://127.0.0.1:{server.server_port}/  （終了は Ctrl+C）", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -32,8 +32,10 @@ class MarkdownStoreTest(unittest.TestCase):
         self.addCleanup(clock.stop)
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        self.directory = Path(temporary.name)
-        self.store = MarkdownStore(self.directory)
+        self.root = Path(temporary.name)
+        self.directory = self.root / "tasks"
+        self.directory.mkdir()
+        self.store = MarkdownStore(self.root)
         self.path = self.directory / "a.md"
 
     def put(self, text):
@@ -143,8 +145,37 @@ class MarkdownStoreTest(unittest.TestCase):
             ("Fix the bug", "使われない", "-fix-the-bug"),
         ]:
             with self.subTest(title, suggested=suggested):
-                store = MarkdownStore(self.directory / (slug or "none"), lambda _: suggested)
+                store = MarkdownStore(self.root / (slug or "none"), lambda _: suggested)
                 self.assertRegex(store.create({"title": title})["id"], rf"^\d{{8}}-\d{{4}}{slug}$")
+
+    def test_設定でファイル名の補足に題名を使う(self):
+        store = MarkdownStore(self.root, lambda _: "使われない")
+        (self.root / "config.json").write_text('{"filename": "title"}')
+        for title, suffix in [
+            ("ブランチ戦略をルール化する", "-ブランチ戦略をルール化する"),
+            ("READMEのcss/jsを直す", "-READMEのcss-jsを直す"),
+            ("ＡＬＢのカ\u3099イト\u3099", "-ALBのガイド"),
+            ('a\\b:c*d?e"f<g>h|i🎉', "-a-b-c-d-e-f-g-h-i"),
+            ("../あ", "-あ"),
+            ("あ" * 100, "-" + "あ" * 30),
+            ("!?", ""),
+        ]:
+            with self.subTest(title):
+                id = store.create({"title": title})["id"]
+                self.assertRegex(id, rf"^\d{{8}}-\d{{4}}{suffix}$")
+                self.assertEqual(store.get(id)["title"], title)
+        self.assertEqual(len(store.list()), 7)
+
+    def test_設定の変更はすぐに反映し_誤りは知らせる(self):
+        config = self.root / "config.json"
+        store = MarkdownStore(self.root, lambda _: "slug")
+        for text in ["{}", '{"filename": "slug"}']:
+            config.write_text(text)
+            self.assertIn("-slug", store.create({"title": "題名"})["id"])
+        for text in ["{", "[]", '{"filename": "英語"}', '{"filename": []}', "\xff"]:
+            config.write_bytes(text.encode("latin-1", "ignore") if text == "\xff" else text.encode())
+            with self.subTest(text), self.assertRaises(Invalid):
+                store.create({"title": "題名"})
 
     def test_壊れたファイルがあっても一覧を返す(self):
         self.put("フロントマターなし")
