@@ -3,7 +3,7 @@ title: index.htmlからcss/jsをファイルに切り出す
 status: done
 priority: high
 due: 2027-01-01
-completed: 2027-01-01
+completed: 2027-01-01 17:56
 ---
 
 ## 概要

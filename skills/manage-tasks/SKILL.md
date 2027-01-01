@@ -41,7 +41,7 @@ due: 2027-01-15
 | `status` | `todo`（未着手）/ `doing`（進行中）/ `waiting`（待ち）/ `done`（完了） | 不可 |
 | `priority` | `high` / `medium` / `low` | 可（`medium` とみなす） |
 | `due` | 期限。`YYYY-MM-DD` | 可 |
-| `completed` | 完了日。`YYYY-MM-DD` | 可 |
+| `completed` | 完了日時。`YYYY-MM-DD HH:MM` | 可 |
 
 - フロントマターは「キー: 値」の1行1項目で書く。複数行の値や入れ子は使わない。
 - 値のない項目は、空欄で残さず行ごと省く。
@@ -65,7 +65,7 @@ due: 2027-01-15
 | したいこと | 書き換える内容 |
 |---|---|
 | 着手する | `status: doing` にする |
-| 完了にする | `status: done` にし、`completed:` に今日の日付（`date +%F`）を入れる |
+| 完了にする | `status: done` にし、`completed:` に現在の日時（`date '+%F %H:%M'`）を入れる |
 | 完了から戻す | `status` を変え、`completed` の行を消す |
 | 手順を終える | `- [ ]` を `- [x]` にする |
 | コメントする | ファイルの末尾に `### YYYY-MM-DD HH:MM 名前` の見出しと本文を足す。Claude が書くときの名前は `Claude` |

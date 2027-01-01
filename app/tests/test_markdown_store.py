@@ -2,8 +2,9 @@
 
 import tempfile
 import unittest
-from datetime import date
+from datetime import datetime
 from pathlib import Path
+from unittest.mock import patch
 
 from markdown_store import MarkdownStore
 from store import Conflict, Invalid, NotFound
@@ -21,8 +22,14 @@ status: この行は本文
 """
 
 
+NOW = "2027-01-20 09:05"
+
+
 class MarkdownStoreTest(unittest.TestCase):
     def setUp(self):
+        clock = patch("store.datetime", wraps=datetime)
+        clock.start().now.return_value = datetime(2027, 1, 20, 9, 5)
+        self.addCleanup(clock.stop)
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.directory = Path(temporary.name)
@@ -44,7 +51,7 @@ class MarkdownStoreTest(unittest.TestCase):
         task = self.put(SAMPLE)
         self.store.update("a", {"status": "done"}, task["version"])
         expected = SAMPLE.replace("status: doing # 作業中", "status: done").replace(
-            "due: 2027-01-15\n", f"due: 2027-01-15\ncompleted: {date.today()}\n")
+            "due: 2027-01-15\n", f"due: 2027-01-15\ncompleted: {NOW}\n")
         self.assertEqual(self.path.read_text(), expected)
 
     def test_改行コードを保つ(self):
@@ -93,30 +100,31 @@ class MarkdownStoreTest(unittest.TestCase):
         self.assertTrue(data.endswith(b"---\r\n\r\na\r\nb\r\n"))
         self.assertEqual(data.count(b"\n"), data.count(b"\r\n"))
 
-    def test_完了にすると完了日が入り_戻すと消える(self):
-        today = date.today().isoformat()
+    def test_完了にすると完了日時が入り_戻すと消える(self):
         task = self.put(SAMPLE)
         task = self.store.update("a", {"status": "done"}, task["version"])
-        self.assertEqual(task["completed"], today)
+        self.assertEqual(task["completed"], NOW)
         task = self.store.update("a", {"status": "doing"}, task["version"])
         self.assertEqual(task["completed"], "")
         self.assertNotIn("completed:", self.path.read_text())
-        self.assertEqual(self.store.create({"title": "a", "status": "done"})["completed"], today)
+        self.assertEqual(self.store.create({"title": "a", "status": "done"})["completed"], NOW)
 
-    def test_完了済みの完了日は変わらない(self):
-        done = SAMPLE.replace("doing # 作業中", "done").replace("due:", "completed: 2026-12-01\ndue:")
+    def test_完了済みの完了日時は変わらない(self):
+        done = SAMPLE.replace("doing # 作業中", "done").replace("due:", "completed: 2026-12-01 10:00\ndue:")
         task = self.put(done)
         for changes in [{"priority": "low"}, {"status": "done"}]:
             task = self.store.update("a", changes, task["version"])
-            self.assertEqual(task["completed"], "2026-12-01")
+            self.assertEqual(task["completed"], "2026-12-01 10:00")
 
-    def test_完了日は省略でき_指定もできる(self):
+    def test_完了日時は省略でき_指定もできる(self):
         task = self.put(SAMPLE.replace("doing", "done"))
         self.assertEqual((task["completed"], task["problems"]), ("", []))
         task = self.put(SAMPLE)
-        task = self.store.update("a", {"status": "done", "completed": "2026-12-01"}, task["version"])
-        self.assertEqual(task["completed"], "2026-12-01")
-        self.assertTrue(self.put(SAMPLE.replace("due: 2027-01-15", "completed: 昨日"))["problems"])
+        task = self.store.update("a", {"status": "done", "completed": "2026-12-01 10:00"}, task["version"])
+        self.assertEqual(task["completed"], "2026-12-01 10:00")
+        for value in ["昨日", "2026-12-01", "2026-12-01 9:00", "2026-12-01 24:00", "2026-12-01T10:00"]:
+            with self.subTest(value):
+                self.assertTrue(self.put(SAMPLE.replace("due: 2027-01-15", f"completed: {value}"))["problems"])
 
     def test_見出しの前後に空行を1つ入れる(self):
         for summary, body in [

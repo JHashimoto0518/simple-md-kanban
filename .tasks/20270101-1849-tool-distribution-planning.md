@@ -3,7 +3,7 @@ title: このツールの配布方法を検討する
 status: done
 priority: high
 due: 2027-01-01
-completed: 2027-01-01
+completed: 2027-01-01 19:03
 ---
 
 ## 概要

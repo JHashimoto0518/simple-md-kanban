@@ -3,7 +3,7 @@ title: 既存タスクの閲覧時にダイアログの外部をクリックさ�
 status: done
 priority: medium
 due: 2027-01-01
-completed: 2027-01-01
+completed: 2027-01-01 18:12
 ---
 
 ## 概要

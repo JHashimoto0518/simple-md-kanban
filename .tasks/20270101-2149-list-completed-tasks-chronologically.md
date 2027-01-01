@@ -1,7 +1,9 @@
 ---
 title: 完了タスクを完了した順に表示する
-status: todo
-priority: medium
+status: done
+priority: high
+due: 2027-01-02
+completed: 2027-01-02 08:00
 ---
 
 ## 概要

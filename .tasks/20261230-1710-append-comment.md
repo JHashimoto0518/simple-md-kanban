@@ -2,7 +2,7 @@
 title: 画面からコメントを追記できるようにする
 status: done
 priority: low
-completed: 2027-01-01
+completed: 2027-01-01 18:39
 ---
 
 ## 概要

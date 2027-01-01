@@ -3,7 +3,7 @@ title: 選択肢から選び、かつ自由入力で補足することができ�
 status: done
 priority: high
 due: 2027-01-01
-completed: 2027-01-01
+completed: 2027-01-01 17:51
 ---
 
 ## 概要
