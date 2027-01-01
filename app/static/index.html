@@ -193,8 +193,10 @@ function card(task) {
     info.append(element("span", "problem", task.problems.join(" / ")));
   } else {
     info.append(element("span", task.priority, `優先度 ${board.priorities[task.priority]}`));
-    if (task.due) {
-      const late = task.status !== "done" && task.due < today();
+    if (task.status === "done") {
+      if (task.completed) info.append(element("span", "", `完了 ${task.completed}`));
+    } else if (task.due) {
+      const late = task.due < today();
       info.append(element("span", late ? "late" : "", `${late ? "期限切れ" : "期限"} ${task.due}`));
     }
   }
@@ -250,7 +252,9 @@ function render() {
   const broken = board.tasks.filter((t) => t.problems.length);
   const columns = Object.entries(board.statuses).map(([status, label]) => {
     const tasks = healthy.filter((t) => t.status === status).sort(compare);
-    if (status === "done") tasks.sort((a, b) => b.id.localeCompare(a.id)); // 完了は新しい順
+    if (status === "done") { // 完了は新しい順
+      tasks.sort((a, b) => b.completed.localeCompare(a.completed) || b.id.localeCompare(a.id));
+    }
     return column(status, label, tasks);
   });
   if (broken.length) columns.push(column(null, "要修正", broken));
@@ -331,7 +335,7 @@ function showDetail(task) {
   const form = $("detail-form");
   fillOptions(form);
   $("detail-title").textContent = task.title;
-  $("detail-id").textContent = task.id;
+  $("detail-id").textContent = task.completed ? `${task.id}（完了 ${task.completed}）` : task.id;
   for (const name of ["status", "priority", "due"]) form.elements[name].value = task[name];
   $("detail-body").innerHTML = DOMPurify.sanitize(marked.parse(task.body), { FORBID_TAGS: ["style", "form"] });
   $("save").disabled = true;

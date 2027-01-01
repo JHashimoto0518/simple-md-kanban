@@ -13,7 +13,7 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
-from store import Conflict, FIELDS, Invalid, NotFound, check_field, require_valid
+from store import Conflict, FIELDS, Invalid, NotFound, check_field, require_valid, with_completed
 
 KEY_LINE = re.compile(r"^([A-Za-z_][\w-]*):(?:[ \t]+(.*))?$")
 
@@ -82,12 +82,13 @@ class MarkdownStore:
         fields.update({k: v for k, v in task.items() if k != "summary"})
         fields.setdefault("title", "")
         require_valid(fields)
+        fields = with_completed(fields)
         summary = task.get("summary", "")
         if not isinstance(summary, str):
             raise Invalid("summary は文字列で指定してください")
 
         front = "".join(
-            f"{key}: {format_value(fields[key])}\n" for key in FIELDS if fields[key]
+            f"{key}: {format_value(fields[key])}\n" for key in FIELDS if fields.get(key)
         )
         sections = ["## 概要", summary.strip(), "## 手順", "## コメント"]
         body = "\n\n".join(filter(None, sections)) + "\n"
@@ -114,7 +115,8 @@ class MarkdownStore:
                 raise Conflict("ほかで更新されていました")
             front, body = split(self._decode(data))
             newline = "\r\n" if b"\r\n" in data else "\n"
-            for key, value in changes.items():
+            status = self._values(front).get("status", "")
+            for key, value in with_completed(changes, status).items():
                 self._replace_line(front, key, value, newline)
             fence = "---" + newline
             content = (fence + "".join(front) + fence + body).encode()
@@ -155,10 +157,7 @@ class MarkdownStore:
         values, body, problems = {}, "", []
         try:
             front, body = split(self._decode(data))
-            for line in front:
-                match = KEY_LINE.match(line.rstrip())
-                if match:
-                    values.setdefault(match.group(1), parse_value(match.group(2)))
+            values = self._values(front)
         except Invalid as e:
             problems.append(str(e))
             body = data.decode("utf-8", errors="replace")
@@ -172,6 +171,15 @@ class MarkdownStore:
         task["title"] = task["title"] or id
         return {"id": id, "version": self._version(data), **task,
                 "problems": problems, "body": body}
+
+    @staticmethod
+    def _values(front):
+        values = {}
+        for line in front:
+            match = KEY_LINE.match(line.rstrip())
+            if match:
+                values.setdefault(match.group(1), parse_value(match.group(2)))
+        return values
 
     @staticmethod
     def _replace_line(front, key, value, newline):
