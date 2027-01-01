@@ -18,6 +18,8 @@ from store import Conflict, FIELDS, Invalid, NotFound, check_field, require_vali
 
 CONFIG = "config.json"
 FILENAMES = ("slug", "title")  # ファイル名の補足の種類。先頭が既定
+# ファイル名は一般に255バイトまで。日時、重複時の番号、拡張子の分を残す（日本語で70文字）
+MAX_SUFFIX_BYTES = 210
 KEY_LINE = re.compile(r"^([A-Za-z_][\w-]*):(?:[ \t]+(.*))?$")
 
 
@@ -51,7 +53,8 @@ def title_suffix(title):
     """題名の文字と数字を残し、記号や空白など、ファイル名に使えないことがある文字を - にする。"""
     # 濁点が分かれた文字や全角英数字を、先に標準の形へそろえる
     title = unicodedata.normalize("NFKC", title)
-    return re.sub(r"[\W_]+", "-", title).strip("-")[:30].strip("-")
+    suffix = re.sub(r"[\W_]+", "-", title).strip("-")
+    return suffix.encode()[:MAX_SUFFIX_BYTES].decode(errors="ignore").strip("-")
 
 
 def split(text):

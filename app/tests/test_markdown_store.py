@@ -157,14 +157,16 @@ class MarkdownStoreTest(unittest.TestCase):
             ("ＡＬＢのカ\u3099イト\u3099", "-ALBのガイド"),
             ('a\\b:c*d?e"f<g>h|i🎉', "-a-b-c-d-e-f-g-h-i"),
             ("../あ", "-あ"),
-            ("あ" * 100, "-" + "あ" * 30),
+            ("あ" * 70, "-" + "あ" * 70),
+            ("a" + "あ" * 100, "-a" + "あ" * 69),
+            ("𠮷" * 100, "-" + "𠮷" * 52),
             ("!?", ""),
         ]:
             with self.subTest(title):
                 id = store.create({"title": title})["id"]
                 self.assertRegex(id, rf"^\d{{8}}-\d{{4}}{suffix}$")
                 self.assertEqual(store.get(id)["title"], title)
-        self.assertEqual(len(store.list()), 7)
+        self.assertEqual(len(store.list()), 9)
 
     def test_設定の変更はすぐに反映し_誤りは知らせる(self):
         config = self.root / "config.json"
