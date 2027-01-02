@@ -1,4 +1,6 @@
-const API = "/api/tasks";
+const PROJECTS = "/api/projects";
+const PROJECT = decodeURIComponent(location.pathname.split("/")[1]); // URL の /<リポジトリ名>/
+const API = `${PROJECTS}/${encodeURIComponent(PROJECT)}/tasks`;
 const INTERVAL = 3000;
 const $ = (id) => document.getElementById(id);
 
@@ -32,6 +34,38 @@ const update = (task, changes) =>
 function showMessage(text) {
   $("message").textContent = text;
   $("message").hidden = !text;
+}
+
+// --- リポジトリ ---
+
+const projectPath = (name) => `/${encodeURIComponent(name)}/`;
+
+// リポジトリが1つなら名前だけ、複数なら切り替え欄を表示する
+function showProjects(names) {
+  const select = $("projects");
+  const several = names.length > 1 || (names.length === 1 && names[0] !== PROJECT);
+  $("project").textContent = several ? "" : PROJECT;
+  select.hidden = !several;
+  if (names.join("/") === [...select.options].map((o) => o.value).filter(Boolean).join("/")) return;
+  select.replaceChildren(...names.map((name) => new Option(name, name)));
+  if (!names.includes(PROJECT)) select.prepend(new Option("リポジトリを選択", ""));
+  select.value = names.includes(PROJECT) ? PROJECT : "";
+}
+
+$("projects").onchange = (e) => {
+  const name = e.target.value;
+  e.target.value = PROJECT; // 「戻る」で戻ったときに、表示中のリポジトリと食い違わないようにする
+  if (name) location.href = projectPath(name);
+};
+
+// 表示するリポジトリがないときの処理
+async function chooseProject() {
+  const { projects } = await request(PROJECTS);
+  if (!PROJECT && projects.length) return location.replace(projectPath(projects[0]));
+  showProjects(projects);
+  throw new Error(PROJECT
+    ? `リポジトリ「${PROJECT}」が見つかりません。`
+    : "表示できるリポジトリがありません。リポジトリに .kanban フォルダーを作ると表示されます。");
 }
 
 // --- 一覧 ---
@@ -117,8 +151,7 @@ function render() {
   const focused = document.activeElement?.dataset?.id;
   const scroll = [...document.querySelectorAll(".cards")].map((n) => n.scrollTop);
   // タブは幅が狭いと後ろが省略されるため、ヘッダーとは逆にリポジトリ名を先にする
-  document.title = board.project ? `${board.project} - Simple MD Kanban` : "Simple MD Kanban";
-  $("project").textContent = board.project;
+  document.title = `${PROJECT} - Simple MD Kanban`;
   $("new").disabled = false;
 
   const healthy = board.tasks.filter((t) => !t.problems.length);
@@ -138,7 +171,15 @@ function render() {
 }
 
 async function refresh() {
-  const next = await request(API);
+  if (!PROJECT) return chooseProject();
+  let next;
+  try {
+    next = await request(API);
+  } catch (e) {
+    if (e.status !== 404) throw e;
+    return chooseProject();
+  }
+  showProjects(next.projects);
   const text = JSON.stringify(next);
   if (text === boardText) return;
   board = next;

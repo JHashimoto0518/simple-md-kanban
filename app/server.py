@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
 """Simple MD Kanban のローカルサーバー。HTTP と JSON の変換だけを担当する。
 
-使い方: タスクを管理したいリポジトリの中で実行する。
-    python3 /path/to/simple-md-kanban/app/server.py
+使い方:
+    python3 /path/to/simple-md-kanban/app/server.py            今いるリポジトリだけを表示する
+    python3 /path/to/simple-md-kanban/app/server.py 親フォルダー  その直下のリポジトリを表示する
 """
 
 import argparse
 import json
+import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 import claude_slug
 from markdown_store import MarkdownStore
+from projects import DIRECTORY, Projects, find_root, search
 from store import Conflict, Invalid, NotFound, PRIORITIES, STATUSES
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+INDEX = ("index.html", "text/html; charset=utf-8")
 STATIC = {
-    "/": ("index.html", "text/html; charset=utf-8"),
+    "/": INDEX,
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/vendor/marked.js": ("vendor/marked.js", "text/javascript; charset=utf-8"),
@@ -29,12 +33,13 @@ CSP = (
     "frame-ancestors 'none'"
 )
 MAX_BODY = 1_000_000
-API = "/api/tasks"
+PAGE = re.compile(r"/[^/]+/")  # /<リポジトリ名>/ はどれも同じ画面を返し、名前は画面が URL から読む
+API = "/api/projects"
+TASKS = re.compile(API + r"/([^/]+)/tasks(?:/([^/]+))?")
 
 
 class Handler(BaseHTTPRequestHandler):
-    store = None
-    project = ""
+    projects = None
 
     def do_GET(self):
         self._handle(self._get)
@@ -48,29 +53,36 @@ class Handler(BaseHTTPRequestHandler):
     # --- 各操作 ---
 
     def _get(self, path):
-        if path in STATIC:
-            name, content_type = STATIC[path]
+        if path in STATIC or PAGE.fullmatch(path):
+            name, content_type = STATIC.get(path, INDEX)
             return self._send(200, (STATIC_DIR / name).read_bytes(), content_type)
         if path == API:
-            return self._json(200, {
-                "project": self.project,
-                "statuses": STATUSES,
-                "priorities": PRIORITIES,
-                "tasks": self.store.list(),
-            })
-        self._json(200, self.store.get(self._id(path)))
+            return self._json(200, {"projects": self.projects.names()})
+        store, id = self._target(path)
+        if id is not None:
+            return self._json(200, store.get(id))
+        self._json(200, {
+            "projects": self.projects.names(),
+            "statuses": STATUSES,
+            "priorities": PRIORITIES,
+            "tasks": store.list(),
+        })
 
     def _post(self, path):
-        if path != API:
+        store, id = self._target(path)
+        if id is not None:
             raise NotFound(path)
-        self._json(201, self.store.create(self._body()))
+        self._json(201, store.create(self._body()))
 
     def _patch(self, path):
-        id, body = self._id(path), self._body()
+        store, id = self._target(path)
+        if id is None:
+            raise NotFound(path)
+        body = self._body()
         changes, version = body.get("changes"), body.get("version")
         if not isinstance(changes, dict) or not isinstance(version, str):
             raise Invalid("changes と version が必要です")
-        self._json(200, self.store.update(id, changes, version))
+        self._json(200, store.update(id, changes, version))
 
     # --- 共通処理 ---
 
@@ -96,11 +108,13 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         return origin is None or origin == f"http://{host}"
 
-    @staticmethod
-    def _id(path):
-        if not path.startswith(API + "/"):
+    def _target(self, path):
+        """パスが指すストアと、タスクの ID（一覧なら None）を返す。"""
+        match = TASKS.fullmatch(path)
+        store = match and self.projects.store(unquote(match[1]))
+        if not store:
             raise NotFound(path)
-        return unquote(path[len(API) + 1:])
+        return store, match[2] and unquote(match[2])
 
     def _body(self):
         if self.headers.get_content_type() != "application/json":
@@ -134,14 +148,6 @@ class Handler(BaseHTTPRequestHandler):
         pass  # 自動更新のたびに出力されるのを防ぐ
 
 
-def find_root(start):
-    """start から上にたどり、Git リポジトリの最上位を返す。なければ start。"""
-    for directory in (start, *start.parents):
-        if (directory / ".git").exists():
-            return directory
-    return start
-
-
 def listen(port):
     """port から順に空きを探して待ち受ける。"""
     for candidate in range(port, port + 20):
@@ -152,20 +158,37 @@ def listen(port):
     raise SystemExit(f"{port}〜{port + 19} に空きポートがありません。--port で指定してください")
 
 
+def create_store(directory):
+    return MarkdownStore(  # データソースの差し替えはここ
+        directory, lambda title: claude_slug.suggest(title, directory.parent))
+
+
 def main():
     parser = argparse.ArgumentParser(description="Simple MD Kanban を起動する")
-    parser.add_argument("--dir", type=Path, help="タスクと設定の置き場所（既定: リポジトリの .kanban）")
+    parser.add_argument("folders", nargs="*", type=Path, metavar="親フォルダー",
+                        help=f"直下にある、{DIRECTORY} を持つリポジトリをすべて表示する（省略時: 今いるリポジトリだけ）")
+    parser.add_argument("--dir", type=Path, help=f"タスクと設定の置き場所（既定: リポジトリの {DIRECTORY}）")
     parser.add_argument("--port", type=int, default=8787, help="使用中なら次の番号を試す（既定: 8787）")
     args = parser.parse_args()
+    if args.folders and args.dir:
+        parser.error("親フォルダーと --dir は同時に指定できません")
+    for folder in args.folders:
+        if not folder.is_dir():
+            parser.error(f"フォルダーがありません: {folder}")
 
-    directory = (args.dir or find_root(Path.cwd()) / ".kanban").resolve()
-    Handler.store = MarkdownStore(  # データソースの差し替えはここ
-        directory, lambda title: claude_slug.suggest(title, directory.parent))
-    Handler.project = directory.parent.name
+    if args.folders:
+        folders = [folder.resolve() for folder in args.folders]
+        Handler.projects = Projects(lambda: search(folders), create_store)
+    else:
+        directory = (args.dir or find_root(Path.cwd()) / DIRECTORY).resolve()
+        Handler.projects = Projects(lambda: {directory.parent.name: directory}, create_store)
 
     server = listen(args.port)
-    print(f"置き場所: {directory}")
-    print(f"画面:     http://127.0.0.1:{server.server_port}/  （終了は Ctrl+C）", flush=True)
+    for name, directory in Handler.projects.find().items():
+        print(f"{name}: {directory}")
+    if not Handler.projects.names():
+        print(f"{DIRECTORY} があるリポジトリはまだありません。作ると画面に表示されます。")
+    print(f"画面: http://127.0.0.1:{server.server_port}/  （終了は Ctrl+C）", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

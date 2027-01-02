@@ -6,6 +6,9 @@
     "source=/etc/localtime,target=/etc/localtime,type=bind,readonly",
     "source=claude-code-config-${devcontainerId},target=/home/vscode/.claude,type=volume"
   ],
+  "portsAttributes": {
+    "8787": { "label": "Simple MD Kanban", "onAutoForward": "ignore" }
+  },
   "postCreateCommand": "bash .devcontainer/post_create.sh",
   "postStartCommand": "bash .devcontainer/post_start.sh"
 }
